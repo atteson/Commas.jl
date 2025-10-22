@@ -65,8 +65,45 @@ function innerjoin( comma1::Comma{S1,T1,U1,V1,W1}, prefix1::Symbol,
     d2 = Dict( (k => Symbol(string(prefix2) * "_" * string(k)) for k in setdiff(keys(comma2), [on])) )
     d2[on] = on
     return innerjoin( comma1, d1, comma2, d2; kwargs... )
-end                        
+end
 
+function leftjoin( 
+    comma1::Comma{S1,T1,U1,V1,W1},
+    cs1::Dict{Symbol,Symbol},
+    comma2::Comma{S2,T2,U2,V2,W2},
+    cs2::Dict{Symbol,Symbol},
+    ) where {S1, T1, U1, V1, W1, S2, T2, U2, V2, W2}
+    
+    vs1 = getindex.( (comma1,), S1 )
+    vs2 = getindex.( (comma2,), S2 )
+    indices = innerjoinindices( vs1, vs2 )
+
+    outvs1 = getindex.( (comma1,), keys(cs1) )
+    nt1 = NamedTuple{(values(cs1)...,)}( outvs1 )
+
+    invs2 = getindex.( getindex.( (comma2,), keys(cs2) ), (indices[2],) )
+    outvs2 = [fill.( MissingTypes.missing_value( eltype(v) ), size(comma1,1) ) for v in invs2]
+    setindex!.( outvs2, invs2, (indices[1],) )
+    nt2 = NamedTuple{(values(cs2)...,)}( outvs2 )
+    
+    return Comma( merge( nt1, nt2 ) )
+end
+
+leftjoin( comma1::Comma{S1,T1,U1,V1,W1}, comma2::Comma{S2,T2,U2,V2,W2};
+           kwargs... ) where {S1, T1, U1, V1, W1, S2, T2, U2, V2, W2} =
+               leftjoin( comma1, Dict( (k => k for k in keys(comma1)) ), comma2,
+                          Dict( (k => k for k in setdiff(keys(comma2), S2)) ); kwargs... )
+
+function leftjoin( comma1::Comma{S1,T1,U1,V1,W1}, prefix1::Symbol,
+                    comma2::Comma{S2,T2,U2,V2,W2}, prefix2::Symbol, on::Symbol;
+                    kwargs... ) where {S1, T1, U1, V1, W1, S2, T2, U2, V2, W2}
+    d1 = Dict( (k => Symbol(string(prefix1) * "_" * string(k)) for k in setdiff(keys(comma1), [on])) )
+    d1[on] = on
+    d2 = Dict( (k => Symbol(string(prefix2) * "_" * string(k)) for k in setdiff(keys(comma2), [on])) )
+    d2[on] = on
+    return leftjoin( comma1, d1, comma2, d2; kwargs... )
+end
+    
 function align!( v, lo, hi )
     n = length.(v)
 

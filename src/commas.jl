@@ -8,7 +8,7 @@ using SentinelArrays
 
 import DataFrames: groupby
 
-export CharN, Comma, CommaColumn, groupby, sortkeys, combine
+export CharN, Comma, CommaColumn, sortkeys, combine
 
 abstract type AbstractComma{T,U}
 end
@@ -265,13 +265,13 @@ function findchanges( a::AbstractVector )
     return changes
 end
 
-function groupby( comma::Comma{S,T,U,V,W}, fields::Symbol... ) where {S,T,U,V,W}
+function DataFrames.groupby( comma::Comma{S,T,U,V,W}, fields::Symbol... ) where {S,T,U,V,W}
     @assert( S[1:length(fields)] == fields )
     changes = findchanges( ZippedArray( getindex.( [comma], fields )... ) )
     return Groups( changes, comma )
 end
 
-groupby( comma::Comma{S,T,U,V,W} ) where {S,T,U,V,W} = groupby( comma, S... )
+DataFrames.groupby( comma::Comma{S,T,U,V,W} ) where {S,T,U,V,W} = groupby( comma, S... )
 
 function Base.iterate( groups::Groups, i::Int = 1 )
     if i < length(groups.changes)
@@ -362,6 +362,53 @@ Base.convert( ::Type{CharN{N}}, x::CharN{M} ) where {N,M} = (x..., fill(UInt8(' 
 
 Base.:(==)( s1::CharN{N}, s2::String ) where {N} = length(s2) > N ? false : convert( CharN{N}, s2 ) == s1
 Base.:(==)( s1::String, s2::CharN{N} ) where {N} = length(s1) > N ? false : convert( CharN{N}, s1 ) == s2
+
+function Base.:(==)( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2}
+    Ns = (N1,N2)
+    ss = (s1, s2)
+    (M, Mind) = findmax( Ns )
+    m = minimum( Ns )
+    for i = 1:m
+        if s1[i] != s2[i]
+            return false
+        end
+    end
+    for i = m+1:M
+        if ss[Mind][i] != 0x20
+            return false
+        end
+    end
+    return true
+end
+
+function Base.isless( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2}
+    Ns = (N1,N2)
+    ss = (s1, s2)
+    (M, Mind) = findmax( Ns )
+    m = minimum( Ns )
+    for i = 1:m
+        c = cmp( s1[i], s2[i] )
+        if c == -1
+            return true
+        elseif c == 1
+            return false
+        end
+    end
+    for i = m+1:M
+        if ss[Mind][i] != 0x20
+            return Mind == 2
+        end
+    end
+    return false
+end
+
+#Base.cmp( s1::CharN{N}, s2::CharN{N} ) where N = invoke( Base.cmp, Tuple{Any, Any}, s1, s2 )
+#Base.cmp( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2} =
+#    if N1 < N2
+#        Base.cmp( convert( CharN{N2}, s1 ), s2 )
+#    else
+#        Base.cmp( s1, convert( CharN{N1}, s2 ) )
+#    end
 
 # This data structure doesn't support strings so this is the alternative for now
 Base.show( io::IO, tuple::NTuple{N,UInt8} ) where {N} = print( io, String(UInt8[tuple...]) )
