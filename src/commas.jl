@@ -282,7 +282,7 @@ function Base.iterate( groups::Groups, i::Int = 1 )
 end
         
 function DataFrames.combine( f::Function, groups::Groups{S,T,U,V,W} ) where {S,T,U,V,W}
-    group = first( groups )
+    group = f( first( groups ) )
     ks = keys(group)
     cols = [eltype(group[k])[] for k in ks]
     for group in groups
@@ -380,6 +380,8 @@ function Base.:(==)( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2}
     end
     return true
 end
+
+Base.isequal( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2} = s1 == s2
 
 function Base.isless( s1::CharN{N1}, s2::CharN{N2} ) where {N1,N2}
     Ns = (N1,N2)
