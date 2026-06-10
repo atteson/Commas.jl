@@ -94,6 +94,9 @@ function Base.read( filename::String, ::Type{CommaColumn{T}} ) where {T}
     return CommaColumn( Mmap.mmap( filename, Vector{T}, n ), 1:n )
 end
 
+materialize( col::CommaColumn{Tuple{}, Vector{Tuple{}}, UnitRange{Int}} ) = CommaColumn( fill((), length(col.indices)) )
+
+# FIXME: UnitRange need not start at 1
 materialize( col::CommaColumn{T,Vector{T},UnitRange{Int}} ) where {T} = col
 
 function materialize( col::CommaColumn{T,U,V} ) where {T,U <: CommaColumn,V}
